@@ -1,0 +1,22 @@
+tab.cookies():
+[{'name': 'ehSBx8WBnvHlT',
+  'value': '0M5cD1KWv.50Sm9r4A7bAEMqPEK2rVGk.adzYXUEd25o_wIpXuX_ccmj7cEj5NfnhlrNNxCG3jXmvGGTNgiq_2TqwMijNHcTuae9y.ayd3vGyUl1dpvTIb9TX5BsCCV_Ce3it4MUs6.fBW8bpzaJVwQS4sO9gFXyDqHTIhabX9DPOUMteuFy92QGRhO4.FBTN7XVOyhJNu_vTxrK3eEU9TBcezRGObjL8GXE8uQ1xyD7zOEmjojy5uvqGNA4hEQur2ceBz5gGDZ0A6AVGg98eyRzJFRg_t0nEp9SX2uJ1qRRotVq7J3TsTaWY_JWnElwerVL17L2x1jI_TAKl0.HPpHYcnIfIArf.3Y9vMuHepCG45s1UR8BSBOcTcmg_nzQNb5RRomLMR1hx4VmIbbL3P_WLMoGBTiQ1PVbHGiaPqaZ',
+  'domain': 'proxy.crm.he.ctc.com'},
+ {'name': 'loginRegionId', 'value': '8130400', 'domain': '.ctc.com'},
+ {'name': 'ehSBx8WBnvHlS',
+  'value': '602vEXC37fUyyQyUprg2XZhQoXaOCSs4OELOkiEt865npVRWrAT3bETNAAFRXGq2cYr6TQMNzP2WLaZVyyeVLN1HZJwVY8uouKhShAM08onxZ',
+  'domain': 'proxy.crm.he.ctc.com'},
+ {'name': 'CRM_VERSION', 'value': 'V3', 'domain': '.ctc.com'},
+ {'name': 'JSESSIONID',
+  'value': '4B2D56380B1D47D6FF90DFE11FC87C47',
+  'domain': 'proxy.crm.he.ctc.com'},
+ {'name': 'PROXYNAME', 'value': 'crm_SW_C', 'domain': 'proxy.crm.he.ctc.com'},
+ {'name': 'staffCode', 'value': 'HD_LIJ36', 'domain': 'proxy.crm.he.ctc.com'},
+ {'name': 'ALID',
+  'value': '33649fd6-2a0a-4045-9db4-1499b6679cca',
+  'domain': '.ctc.com'},
+ {'name': 'PROXYNAME',
+  'value': 'portal-web_PW_C',
+  'domain': 'proxy.crm.he.ctc.com'}]
+
+## 需要设置浏览器路径参数，给默认值（赠送免安装的chrome）
