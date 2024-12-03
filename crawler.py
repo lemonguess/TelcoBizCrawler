@@ -1,36 +1,39 @@
-from DrissionPage import Chromium, ChromiumOptions
+from DrissionPage import ChromiumPage, ChromiumOptions
 from DrissionPage.errors import *
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from utils.log_util import Logger
 import re
 logger = Logger().get_logger('log')
-path = r"./chrome/Chrome.exe"
-ChromiumOptions().set_browser_path(path).save()
-tab = Chromium().latest_tab
-tab.get('http://proxy.crm.he.ctc.com:9500/portal-web/portal/login')
-tab.get("http://proxy.crm.he.ctc.com:9500/crm/assist/vector?assist=index")
-# 点击关闭弹窗
-tab.actions.move_to('#bulletinBut').click()
-# 获取iframe
-iframe = tab('#ifrPage1017')
-# 输入手机号码
-iframe.actions.click('#qryCustomerInputStr').input('17733025080')
-# 确认搜索
-iframe.actions.click('.glyphicon icon-maxsearch')
+# tab.get('http://proxy.crm.he.ctc.com:9500/portal-web/portal/login')
+# tab.get("http://proxy.crm.he.ctc.com:9500/crm/assist/vector?assist=index")
+# # 点击关闭弹窗
+# tab.actions.move_to('#bulletinBut').click()
+# # 获取iframe
+# iframe = tab('#ifrPage1017')
+# # 输入手机号码
+# iframe.actions.click('#qryCustomerInputStr').input('17733025080')
+# # 确认搜索
+# iframe.actions.click('.glyphicon icon-maxsearch')
 # 进入子页面
 class Crawler:
-    def __init__(self, browser_path="./chrome/Chrome.exe"):
+    def __init__(self, *args, **kwargs):
+        conf = args[0]
+        browser_path = conf["browser"]
         ChromiumOptions().set_browser_path(browser_path).save()
-        self.tab = Chromium().latest_tab
+        self.page = ChromiumPage()
         self.main_url = "http://proxy.crm.he.ctc.com:9500/portal-web/main/mainPage"
-        self.loggin()
     def loggin(self):
-        self.tab.get('http://proxy.crm.he.ctc.com:9500/portal-web/portal/login')
+        login_tab = self.page.latest_tab
+        # login_tab.get('http://proxy.crm.he.ctc.com:9500/portal-web/portal/login')
+        login_tab.get('https://www.baidu.com')
 
-    def search_phone1(self, phone_number="17733025080"):
+    def search_phone1(self, tab, phone_number="17733025080"):
         """按手机号进入详情页"""
         tab.get("http://proxy.crm.he.ctc.com:9500/crm/assist/vector?assist=index")
-        # tab.actions.click('#qryCustomerInputStr').input(phone_number)
-        tab.actions.click('#qryCustomerInputStr').input('13373000298')
+        tab.actions.click('#qryCustomerInputStr').input(phone_number)
+        # tab.actions.click('#qryCustomerInputStr').input('13373000298')
         tab.actions.click('.glyphicon icon-maxsearch')
         # 判断是否为主成员
         try:
@@ -110,7 +113,7 @@ class Crawler:
         for basic_wireline_div in basic_wireline_divs.filter.displayed():  # 筛选出显示的元素列表并逐个打印文本
             print(basic_wireline_div.text)
 
-    def search_phone2(self, phone_number="17733025080"):
+    def search_phone2(self, tab, phone_number="17733025080"):
         """余额管理"""
         tab.get("http://proxy.crm.he.ctc.com:9500/portal-web/main/mainPage")
         # 点击关闭弹窗
@@ -124,13 +127,11 @@ class Crawler:
         # 获取iframe
         iframe = tab.get_frame(2)
         # 输入号码
-        iframe.actions.click('text:请输入正确的号码').input('00000000')
+        iframe.actions.click('text:请输入正确的号码').input(phone_number)
         # 确认查询
         tab.ele('text=查询').click()
         # 选择账号...
         # 解析
-
-            pass
         # 采集本页字段：
         meta = {}
         # 1.1 归属地
@@ -201,8 +202,38 @@ class Crawler:
         basic_wireline_divs = basic_wireline_frame.ele('text=附属销售品').next().eles('xpath:div')
         for basic_wireline_div in basic_wireline_divs.filter.displayed():  # 筛选出显示的元素列表并逐个打印文本
             print(basic_wireline_div.text)
-    def run(self):
-        self.loggin()
+
+    def single_task(self, phone_number):
+        try:
+            tab1 = self.page.new_tab()
+            self.search_phone1(tab1, phone_number)
+        except Exception as e:
+            logger.error(f"号码【{phone_number}】采集详情或销售品信息失败：\n{e}")
+        try:
+            tab2 = self.page.new_tab()
+            self.search_phone2(tab2, phone_number)
+        except Exception as e:
+            logger.error(f"号码【{phone_number}】采集余额信息失败：\n{e}")
+    def run(self, phone_number_list:list, concurrency:int=10, interval:int=1):
+        self.index = 0
+        total = len(phone_number_list)
+        while True:
+            if self.index + concurrency < total:
+                company_list = phone_number_list[self.index:self.index + concurrency]
+            else:
+                company_list = phone_number_list[self.index:]
+            with ThreadPoolExecutor(max_workers=concurrency) as pool:
+                pool.map(self.single_task, company_list)
+            if self.index > total:
+                break
+            self.index += concurrency
+            time.sleep(interval)
+
+
+if __name__ == '__main__':
+    browser_path = "./chrome/Chrome.exe"
+    ChromiumOptions().set_browser_path(browser_path).save()
+    tab = Chromium().latest_tab
 
 
 
