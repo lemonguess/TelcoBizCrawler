@@ -13,12 +13,10 @@ def create_dynamic_table(table_name, columns):
     :param columns: 字段及其类型的字典，格式为 {'字段名': 类型}
     """
     meta = MetaData()
-
     # 创建表对象
     table = Table(table_name, meta)
     table.append_column(Column('id', Integer, primary_key=True, autoincrement=True))
-    table.append_column(Column('created_time', DateTime, default=datetime.now))
-
+    table.append_column(Column('创建时间', DateTime, default=datetime.now))
     # 根据传入的字段及类型动态添加列
     for column_name, column_type in columns.items():
         if column_type == 'Integer':
@@ -36,12 +34,4 @@ def create_dynamic_table(table_name, columns):
     meta.create_all(engine)
 
 
-# 使用示例
-columns = {
-    'name': 'String',
-    'age': 'Integer',
-    'salary': 'Float'
-}
 
-# create_dynamic_table('employees3', columns)
-create_dynamic_table('employees4', columns)

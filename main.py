@@ -6,9 +6,11 @@
 @File    : main.py
 @Desc    :
 """
+import os.path
 import time
-
+from multiprocessing import Process
 from crawler import Crawler
+from utils.create_new_table import create_new_table
 from utils.log_util import Logger
 from utils.models import *
 import datetime
@@ -19,8 +21,17 @@ from openpyxl import Workbook
 import sqlite3
 from PyQt5.QtGui import QPixmap, QIcon
 from PyQt5.QtWidgets import QApplication, QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel, QCheckBox, \
-    QFileDialog, QComboBox, QLineEdit, QTableWidget, QTableWidgetItem, QMessageBox, QSpinBox
+    QFileDialog, QComboBox, QLineEdit, QTableWidget, QTableWidgetItem, QMessageBox, QSpinBox, QFrame
+
 logger = Logger().get_logger('log')
+
+def add_line(main_layout):
+    # 创建一条横线
+    line = QFrame()
+    line.setFrameShape(QFrame.HLine)  # 设置为水平线
+    line.setFrameShadow(QFrame.Sunken)  # 设置阴影样式，Sunken 使线条看起来凹陷
+    main_layout.addWidget(line)  # main_layout 是你的主布局
+    return main_layout
 
 class MyApp(QWidget):
     def __init__(self):
@@ -29,46 +40,99 @@ class MyApp(QWidget):
         self.conf['browser'] = 'chrome/Chrome.exe'
         self.init_ui()
         self.is_verify_input = False
-        self.table_name = datetime.datetime.now().strftime('%Y_%m_%d_%H_%M_%S')
-
+        self.table_name = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        self.crawler = None
 
     def init_ui(self):
         # 主布局
         main_layout = QVBoxLayout()
         # 左上角的 logo 部分
         self.setWindowIcon(QIcon('logo.ico'))
+        main_layout = add_line(main_layout)  # 创建一条横线
         # 勾选框区域: 同一行显示
         checkbox_layout = QHBoxLayout()
+        # 设置勾选框并默认选中
         self.conf['checkbox_balance'] = QCheckBox('余额')
+        self.conf['checkbox_balance'].setChecked(True)  # 默认勾选
         checkbox_layout.addWidget(self.conf['checkbox_balance'])
-        self.conf['checkbox_belonging'] = QCheckBox('归属地')
-        checkbox_layout.addWidget(self.conf['checkbox_belonging'])
-        self.conf['checkbox_gpon'] = QCheckBox('光猫型号')
-        checkbox_layout.addWidget(self.conf['checkbox_gpon'])
-        self.conf['checkbox_bandwidth'] = QCheckBox('带宽')
-        checkbox_layout.addWidget(self.conf['checkbox_bandwidth'])
-        self.conf['checkbox_avg_3month'] = QCheckBox('近3月平均出账')
-        checkbox_layout.addWidget(self.conf['checkbox_avg_3month'])
-        self.conf['checkbox_additional_num'] = QCheckBox('副卡数量')
-        checkbox_layout.addWidget(self.conf['checkbox_additional_num'])
-        self.conf['checkbox_access_time'] = QCheckBox('入网时间')
-        checkbox_layout.addWidget(self.conf['checkbox_additional_num'])
-        self.conf['checkbox_usage_minutes'] = QCheckBox('套餐使用量-分钟')
-        checkbox_layout.addWidget(self.conf['checkbox_usage_minutes'])
-        self.conf['checkbox_usage_flow'] = QCheckBox('套餐使用量-流量')
-        checkbox_layout.addWidget(self.conf['checkbox_usage_flow'])
-        main_layout.addLayout(checkbox_layout)
-        # 参数设置区域: 输入框和下拉框
-        param_layout = QVBoxLayout()
 
-        # 参数1: 输入框和标签
-        param1_layout = QHBoxLayout()
-        param1_label = QLabel('销售品信息:')
+        self.conf['checkbox_belonging'] = QCheckBox('归属地')
+        self.conf['checkbox_belonging'].setChecked(True)  # 默认勾选
+        checkbox_layout.addWidget(self.conf['checkbox_belonging'])
+
+        self.conf['checkbox_paytype'] = QCheckBox('付费方式')
+        self.conf['checkbox_paytype'].setChecked(True)  # 默认勾选
+        checkbox_layout.addWidget(self.conf['checkbox_paytype'])
+
+        self.conf['checkbox_service_state'] = QCheckBox('服务状态')
+        self.conf['checkbox_service_state'].setChecked(True)  # 默认勾选
+        checkbox_layout.addWidget(self.conf['checkbox_service_state'])
+
+        self.conf['checkbox_additional_num'] = QCheckBox('副卡数量')
+        self.conf['checkbox_additional_num'].setChecked(True)  # 默认勾选
+        checkbox_layout.addWidget(self.conf['checkbox_additional_num'])
+
+        self.conf['checkbox_gpon'] = QCheckBox('光猫型号')
+        self.conf['checkbox_gpon'].setChecked(True)  # 默认勾选
+        checkbox_layout.addWidget(self.conf['checkbox_gpon'])
+
+        self.conf['checkbox_bandwidth'] = QCheckBox('带宽')
+        self.conf['checkbox_bandwidth'].setChecked(True)  # 默认勾选
+        checkbox_layout.addWidget(self.conf['checkbox_bandwidth'])
+
+        self.conf['checkbox_avg_3month'] = QCheckBox('近3月平均出账')
+        self.conf['checkbox_avg_3month'].setChecked(True)  # 默认勾选
+        checkbox_layout.addWidget(self.conf['checkbox_avg_3month'])
+
+        self.conf['checkbox_fusion_type'] = QCheckBox('融合类型')
+        self.conf['checkbox_fusion_type'].setChecked(True)  # 默认勾选
+        checkbox_layout.addWidget(self.conf['checkbox_fusion_type'])
+
+        self.conf['checkbox_access_time'] = QCheckBox('入网时间')
+        self.conf['checkbox_access_time'].setChecked(True)  # 默认勾选
+        checkbox_layout.addWidget(self.conf['checkbox_access_time'])
+
+        self.conf['checkbox_usage_minutes'] = QCheckBox('套餐使用量-分钟')
+        self.conf['checkbox_usage_minutes'].setChecked(True)  # 默认勾选
+        checkbox_layout.addWidget(self.conf['checkbox_usage_minutes'])
+
+        self.conf['checkbox_usage_flow'] = QCheckBox('套餐使用量-流量')
+        self.conf['checkbox_usage_flow'].setChecked(True)  # 默认勾选
+        checkbox_layout.addWidget(self.conf['checkbox_usage_flow'])
+
+        main_layout.addLayout(checkbox_layout)
+        main_layout = add_line(main_layout)  # 创建一条横线
+        # 参数1 销售品信息: 输入框和标签
+        param1_layout = QVBoxLayout()
+        param1_label = QLabel('主号码销售品信息(命中原则):')
         self.param1_input = QLineEdit()
         param1_layout.addWidget(param1_label)
         param1_layout.addWidget(self.param1_input)
-        param_layout.addLayout(param1_layout)
-
+        main_layout.addLayout(param1_layout)
+        # 参数2: 输入框和标签
+        param2_layout = QVBoxLayout()
+        param2_label = QLabel('宽带号销售品信息(命中原则):')
+        self.param2_input = QLineEdit()
+        param1_layout.addWidget(param2_label)
+        param1_layout.addWidget(self.param2_input)
+        main_layout.addLayout(param2_layout)
+        ###################################################
+        # 参数3 销售品信息: 输入框和标签
+        param3_layout = QVBoxLayout()
+        param3_label = QLabel('主号码销售品信息(反选原则):')
+        self.param3_input = QLineEdit()
+        param1_layout.addWidget(param3_label)
+        param1_layout.addWidget(self.param3_input)
+        main_layout.addLayout(param3_layout)
+        # 参数4: 输入框和标签
+        param4_layout = QVBoxLayout()
+        param4_label = QLabel('宽带号销售品信息(反选原则):')
+        self.param4_input = QLineEdit()
+        param1_layout.addWidget(param4_label)
+        param1_layout.addWidget(self.param4_input)
+        main_layout.addLayout(param4_layout)
+        main_layout = add_line(main_layout)  # 创建一条横线
+        ###################################################
         # 添加两个整数输入框在同一行显示
         int_param_layout = QHBoxLayout()
         int_param1_label = QLabel('并发进程数:')
@@ -81,8 +145,8 @@ class MyApp(QWidget):
         int_param_layout.addWidget(self.int_param1_input)
         int_param_layout.addWidget(int_param2_label)
         int_param_layout.addWidget(self.int_param2_input)
-        param_layout.addLayout(int_param_layout)
-        main_layout.addLayout(param_layout)
+        main_layout.addLayout(int_param_layout)
+        main_layout = add_line(main_layout)  # 创建一条横线
         # 路径选择区域：输入框 + 按钮
         path_layout = QHBoxLayout()
         # 输入框，用来显示路径
@@ -114,6 +178,7 @@ class MyApp(QWidget):
         # 设置窗口布局
         self.setLayout(main_layout)
         self.setWindowTitle('弹出框示例')
+
         self.setGeometry(100, 100, 300, 200)
 
         # 按钮区域: 开始、查看进度、导出
@@ -147,20 +212,35 @@ class MyApp(QWidget):
         self.table_widget.setRowCount(0)  # 初始时没有行
         main_layout.addWidget(self.table_widget)
 
-        # 设置主布局
-        self.setLayout(main_layout)
+        # 获取屏幕的可用区域
+        screen = QApplication.primaryScreen()
+        rect = screen.availableGeometry()
+
+        # 计算居中位置和设置窗口大小
+        width = rect.width() // 2  # 屏幕宽度的一半
+        height = rect.height() // 2  # 屏幕高度的一半
+
+        # 计算居中位置
+        x = (rect.width() - width) // 2
+        y = (rect.height() - height) // 2
+
+        # 设置窗口位置和大小
+        self.setGeometry(x, y, width, height*1.5)
+
         self.setWindowTitle('电信业务查询系统')
-        self.setGeometry(100, 100, 600, 400)
+        self.show()
 
     def start_background_thread(self):
         """启动后台线程，每3秒调用show_table_info"""
         thread = threading.Thread(target=self.run_background_task)
         thread.daemon = True  # 设置为守护线程
         thread.start()
+
     def run_background_task(self):
         while True:
-            time.sleep(10)  # 每3秒执行一次
+            time.sleep(10)  # 每10秒执行一次
             self.show_table_info()
+
     # 开始按钮点击事件
     def on_start_button_click(self):
         print('开始按钮点击')
@@ -169,12 +249,11 @@ class MyApp(QWidget):
         if not self.is_verify_input:
             self.show_popup(msg="请先导入号码")
         else:
-            # 1.建表
-            # TODO
+            # 1.新建表格
+            # create_new_table(meta)
             # 启动后台线程查询表格
             self.start_background_thread()
             # 2.登陆
-            # browser_path = "./chrome/Chrome.exe",
             self.crawler = Crawler(meta)
             print("开始登录...")
             self.crawler.loggin()
@@ -182,14 +261,27 @@ class MyApp(QWidget):
             # 3.采集
             self.show_popup(msg="点击确认，开始采集")
             print("开始采集...")
+            thread = threading.Thread(target=self.crawler.run)
+            thread.daemon = True  # 设置为守护线程
+            thread.start()
 
-            self.crawler.run()
-            print("电话列表：\n", self.conf['phone_list'])
+            # print("电话列表：\n", self.conf['phone_list'])
 
     # 查看进度按钮点击事件
     def on_process_button_click(self):
-        index = self.crawler.index
-        # TODO 查询电话列表中的次序
+        if self.crawler:
+            index = self.crawler.index
+        else:
+            index = 0
+        if index == 0:
+            self.show_popup(msg="当前进度为0，请开始任务后耐心等待")
+        else:
+            length = len(self.conf.get("phone_list"))
+            if index < length:
+                percentage = (index/length) * 100
+                self.show_popup(msg=f"当前任务进度：【{index}/{length}】\n请耐心等待...{percentage:.2f}%")
+            else:
+                self.show_popup(msg=f"当前任务已完成【100%】\n可刷新内容查看结果或导出数据")
         print('查看进度按钮点击')
 
     # 导出按钮点击事件
@@ -201,27 +293,22 @@ class MyApp(QWidget):
         if row_count == 0 or column_count == 0:
             self.show_popup(msg="没有数据可导出！")
             return
-
         # 创建一个新的工作簿
         workbook = Workbook()
         sheet = workbook.active
-
         # 写入表头
         for col in range(column_count):
             header_item = self.table_widget.horizontalHeaderItem(col)
             sheet.cell(row=1, column=col + 1, value=header_item.text())
-
         # 写入数据
         for row in range(row_count):
             for col in range(column_count):
                 item = self.table_widget.item(row, col)
                 sheet.cell(row=row + 2, column=col + 1, value=item.text() if item else "")
-
         # 保存文件对话框
         options = QFileDialog.Options()
         file_path, _ = QFileDialog.getSaveFileName(self, "保存文件", "", "Excel Files (*.xlsx);;All Files (*)",
                                                    options=options)
-
         if file_path:
             workbook.save(file_path)
             self.show_popup(msg="导出成功！")
@@ -234,7 +321,7 @@ class MyApp(QWidget):
             try:
                 print(f"确认导入文件：{file_path}")
                 with open(file_path, 'r', encoding='utf-8') as f:
-                    self.conf["phone_list"] = [i.strip() for i in f.readlines()]
+                    self.conf["phone_list"] = list(filter(lambda x: x != '', [i.strip() for i in f.readlines()]))
                 self.is_verify_input = True
                 self.show_popup(msg="导入号码成功！")
             except Exception as e:
@@ -260,6 +347,7 @@ class MyApp(QWidget):
             # 显示选择的文件路径到输入框
             self.path_input.setText(file_path)
             self.import_file()
+
     def select_browser(self):
         options = QFileDialog.Options()
         # 设置过滤器，只选择.exe文件
@@ -269,6 +357,7 @@ class MyApp(QWidget):
             # 显示选择的文件路径到输入框
             self.path_input2.setText(file_path)
             self.conf["browser"] = self.path_input2.text()
+
     # 查表
     def show_table_info(self):
         print("查询表格内容并展示")
@@ -277,21 +366,36 @@ class MyApp(QWidget):
         self.table_widget.setColumnCount(0)
         # 连接到SQLite数据库
         try:
-            connection = sqlite3.connect('db.db')  # 替换为你的数据库文件路径
+            db_file = "db.db"
+            if not os.path.exists(db_file):
+                # 创建数据库并设置初始表结构
+                connection = sqlite3.connect(db_file)
+                cursor = connection.cursor()
+                # 这里可以根据需要创建表，例如：
+                cursor.execute("""CREATE TABLE test (
+                                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                                    name TEXT NOT NULL,
+                                    position TEXT NOT NULL,
+                                    salary REAL NOT NULL)""")
+                connection.commit()
+                cursor.close()
+                connection.close()
+
+            connection = sqlite3.connect(db_file)
             cursor = connection.cursor()
             # 执行查询
             # cursor.execute("SELECT * FROM employees4")
-            cursor.execute(f"SELECT * FROM {self.table_name} ORDER BY id desc")
+            cursor.execute(f"SELECT * FROM '{self.table_name}' ORDER BY id desc")
             rows = cursor.fetchall()  # 获取所有结果
             # 如果没有数据，弹出提示框
             if not rows:
-                self.show_popup(msg="没有找到任何数据！")
+                # self.show_popup(msg="没有找到任何数据！")
+                logger.info("没有找到任何数据！")
                 return
             # 设置表格列数和标题
             column_names = [description[0] for description in cursor.description]  # 获取列名
             self.table_widget.setColumnCount(len(column_names))
             self.table_widget.setHorizontalHeaderLabels(column_names)
-
             # 填充表格数据
             for row_index, row in enumerate(rows):
                 self.table_widget.insertRow(row_index)
@@ -300,7 +404,7 @@ class MyApp(QWidget):
 
         except sqlite3.Error as e:
             logger.error(f"查询数据失败: {e}")
-            # self.show_popup(msg="查询数据失败，请检查日志。")
+            # self.show_popup(msg="没有找到任何数据！")
         finally:
             if cursor:
                 cursor.close()  # 关闭游标
@@ -313,29 +417,52 @@ class MyApp(QWidget):
         # 获取每个勾选框的勾选状态
         meta["余额"] = self.conf['checkbox_balance'].isChecked()
         meta["归属地"] = self.conf['checkbox_belonging'].isChecked()
+        meta["付费方式"] = self.conf['checkbox_paytype'].isChecked()
+        meta["服务状态"] = self.conf['checkbox_service_state'].isChecked()
         meta["光猫型号"] = self.conf['checkbox_gpon'].isChecked()
         meta["带宽"] = self.conf['checkbox_bandwidth'].isChecked()
-        meta["近3月平均出账"] = self.conf['checkbox_avg_3month'].isChecked()
+        meta["近3个月账户平均出账"] = self.conf['checkbox_avg_3month'].isChecked()
         meta["副卡数量"] = self.conf['checkbox_additional_num'].isChecked()
         meta["入网时间"] = self.conf['checkbox_access_time'].isChecked()
         meta["套餐使用量-分钟"] = self.conf['checkbox_usage_minutes'].isChecked()
         meta["套餐使用量-流量"] = self.conf['checkbox_usage_flow'].isChecked()
-        meta["销售品信息"] = self.param1_input.text()
-        meta["并发进程数"] = self.int_param1_input.text()
-        meta["每并发任务间隔时间"] = self.int_param2_input.text()
+        meta["并发进程数"] = int(self.int_param1_input.text())
+        meta["每并发任务间隔时间"] = int(self.int_param2_input.text())
+        meta["主号码销售品信息"] = list(filter(lambda x: x != '', [i.strip() for i in self.param1_input.text().split(",")]))
+        meta["宽带号销售品信息"] = list(filter(lambda x: x != '', [i.strip() for i in self.param2_input.text().split(",")]))
+        meta["主号码销售品信息-排除项"] = list(filter(lambda x: x != '', [i.strip() for i in self.param3_input.text().split(",")]))
+        meta["宽带号销售品信息-排除项"] = list(filter(lambda x: x != '', [i.strip() for i in self.param4_input.text().split(",")]))
         meta["table_name"] = self.table_name
         meta["browser"] = self.get_browser_path()
         meta["phone_list"] = self.conf.get("phone_list") if self.conf.get("phone_list") else self.get_phone_list()
         print(json.dumps(meta, indent=4, ensure_ascii=False))
         return meta
+
     def get_phone_list(self):
-        phone_input = self.path_input.text()
-        if not phone_input:
+        phone_input_path = self.path_input.text()
+        if not phone_input_path:
             self.is_verify_input = False
-        return phone_input
+            return
+        else:
+            with open(phone_input_path, 'r', encoding='utf-8') as f:
+                self.conf["phone_list"] = list(filter(lambda x: x != '', [i.strip() for i in f.readlines()]))
+            self.is_verify_input = True
+        return self.conf["phone_list"]
+
     def get_browser_path(self):
         browser_path = self.path_input2.text()
         return browser_path if browser_path else self.conf["browser"]
+    def closeEvent(self, event):
+        """重写关闭事件，添加确认退出提示"""
+        reply = QMessageBox.question(self, '确认退出',
+                                     "是否真的要退出？",
+                                     QMessageBox.Yes | QMessageBox.No,
+                                     QMessageBox.No)
+
+        if reply == QMessageBox.Yes:
+            event.accept()  # 允许关闭窗口
+        else:
+            event.ignore()  # 忽略关闭事件
 
 
 if __name__ == '__main__':
