@@ -1,3 +1,7 @@
 chrome
 logs/
 .vscode/
+.idea/
+__pycache__/
+*/__pycache__/
+input/

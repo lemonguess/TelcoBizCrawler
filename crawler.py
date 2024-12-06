@@ -131,7 +131,12 @@ class Crawler:
                 else:
                     for sale_info in self.conf["主号码销售品信息"]:
                         if sale_info in main_phone_div.text:
-                            meta[f"主号码-{sale_info}"] = main_phone_div.text
+                            for not_sale_info in self.conf["主号码销售品信息-排除项"]:
+                                if not_sale_info in main_phone_div.text:
+                                    meta[f"主号码-{sale_info}"] = ""
+                                    break
+                                else:
+                                    meta[f"主号码-{sale_info}"] = main_phone_div.text
             if not self.conf["主号码销售品信息"]:
                 meta["主号码销售品信息"] = " | ".join(all_info)
         except Exception as e:
@@ -145,7 +150,12 @@ class Crawler:
             for basic_wireline_div in basic_wireline_divs.filter.displayed():  # 筛选出显示的元素列表并逐个打印文本
                 for sale_info in self.conf["宽带号销售品信息"]:
                     if sale_info in basic_wireline_div.text:
-                        meta[f"宽带号码-{sale_info}"] = basic_wireline_div.text
+                        for not_sale_info in self.conf["宽带号销售品信息-排除项"]:
+                            if not_sale_info in basic_wireline_div.text:
+                                meta[f"宽带号码-{sale_info}"] = ""
+                                break
+                            else:
+                                meta[f"宽带号码-{sale_info}"] = basic_wireline_div.text
         except Exception as e:
             logger.error(e)
         return meta
