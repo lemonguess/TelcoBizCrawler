@@ -80,7 +80,7 @@ class ItemToSQLite:
         fields_to_add = [field for field in meta.keys() if field not in current_columns]
 
         for field in fields_to_add:
-            sql = f"ALTER TABLE {tb_name} ADD COLUMN {field} TEXT"
+            sql = f"ALTER TABLE `{tb_name}` ADD COLUMN `{field}` TEXT"
             try:
                 cursor.execute(sql)
                 conn.commit()
@@ -118,7 +118,7 @@ class ItemToSQLite:
             self.createSQLite(item, self.tb_name)
             self.insertSQLite(item, self.tb_name)
         # 如果插入失败并提示字段不一致，则添加字段并重新插入数据
-        elif "no such column" in str(err):
+        elif "no column" in str(err):
             self.add_field(item, self.tb_name)
             self.insertSQLite(item, self.tb_name)
 

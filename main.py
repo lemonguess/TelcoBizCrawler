@@ -92,11 +92,11 @@ class MyApp(QWidget):
         self.conf['checkbox_access_time'].setChecked(True)  # 默认勾选
         checkbox_layout.addWidget(self.conf['checkbox_access_time'])
 
-        self.conf['checkbox_usage_minutes'] = QCheckBox('套餐使用量-分钟')
+        self.conf['checkbox_usage_minutes'] = QCheckBox('套餐使用查询')
         self.conf['checkbox_usage_minutes'].setChecked(True)  # 默认勾选
         checkbox_layout.addWidget(self.conf['checkbox_usage_minutes'])
 
-        self.conf['checkbox_usage_flow'] = QCheckBox('套餐使用量-流量')
+        self.conf['checkbox_usage_flow'] = QCheckBox('套餐明细查询')
         self.conf['checkbox_usage_flow'].setChecked(True)  # 默认勾选
         checkbox_layout.addWidget(self.conf['checkbox_usage_flow'])
 
@@ -225,7 +225,7 @@ class MyApp(QWidget):
         y = (rect.height() - height) // 2
 
         # 设置窗口位置和大小
-        self.setGeometry(x, y, width, height*1.5)
+        self.setGeometry(int(x), int(y),int(width), int(height*1.5))
 
         self.setWindowTitle('电信业务查询系统')
         self.show()
@@ -238,7 +238,7 @@ class MyApp(QWidget):
 
     def run_background_task(self):
         while True:
-            time.sleep(10)  # 每10秒执行一次
+            time.sleep(60*10)  # 每*秒执行一次
             self.show_table_info()
 
     # 开始按钮点击事件
@@ -400,6 +400,8 @@ class MyApp(QWidget):
             for row_index, row in enumerate(rows):
                 self.table_widget.insertRow(row_index)
                 for column_index, value in enumerate(row):
+                    if not value:
+                        value = ""
                     self.table_widget.setItem(row_index, column_index, QTableWidgetItem(str(value)))
 
         except sqlite3.Error as e:
@@ -423,9 +425,10 @@ class MyApp(QWidget):
         meta["带宽"] = self.conf['checkbox_bandwidth'].isChecked()
         meta["近3个月账户平均出账"] = self.conf['checkbox_avg_3month'].isChecked()
         meta["副卡数量"] = self.conf['checkbox_additional_num'].isChecked()
+        meta["融合类型"] = self.conf['checkbox_fusion_type'].isChecked()
         meta["入网时间"] = self.conf['checkbox_access_time'].isChecked()
-        meta["套餐使用量-分钟"] = self.conf['checkbox_usage_minutes'].isChecked()
-        meta["套餐使用量-流量"] = self.conf['checkbox_usage_flow'].isChecked()
+        meta["套餐使用查询"] = self.conf['checkbox_usage_minutes'].isChecked()
+        meta["套餐费用明细"] = self.conf['checkbox_usage_flow'].isChecked()
         meta["并发进程数"] = int(self.int_param1_input.text())
         meta["每并发任务间隔时间"] = int(self.int_param2_input.text())
         meta["主号码销售品信息"] = list(filter(lambda x: x != '', [i.strip() for i in self.param1_input.text().split(",")]))
