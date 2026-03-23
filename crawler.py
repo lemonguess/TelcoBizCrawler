@@ -264,9 +264,9 @@ class Crawler:
             mon = iframe.ele(f"text={current_today}").parent(2).prev(i+1)
             mon_text = mon.text
             mon.click()
-            iframe.wait.load_start()
+            # iframe.wait.load_start()
             iframe.eles("text=查询")[1].click()
-            iframe.wait.load_start()
+            # iframe.wait.load_start()
             if self.conf["套餐使用查询"]:
                 table_div = iframe.ele("text=套餐使用查询记录").parent().next()
                 # meta[f"{mon_text}_套餐使用查询"] = table_div.html
