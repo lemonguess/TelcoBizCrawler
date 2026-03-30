@@ -61,7 +61,7 @@ class MyApp(QWidget):
         self.conf['checkbox_belonging'].setChecked(True)  # 默认勾选
         checkbox_layout.addWidget(self.conf['checkbox_belonging'])
 
-        self.conf['checkbox_paytype'] = QCheckBox('付费方式')
+        self.conf['checkbox_paytype'] = QCheckBox('一证五卡数')
         self.conf['checkbox_paytype'].setChecked(True)  # 默认勾选
         checkbox_layout.addWidget(self.conf['checkbox_paytype'])
 
@@ -69,7 +69,7 @@ class MyApp(QWidget):
         self.conf['checkbox_service_state'].setChecked(True)  # 默认勾选
         checkbox_layout.addWidget(self.conf['checkbox_service_state'])
 
-        self.conf['checkbox_additional_num'] = QCheckBox('副卡数量')
+        self.conf['checkbox_additional_num'] = QCheckBox('套餐成员')
         self.conf['checkbox_additional_num'].setChecked(True)  # 默认勾选
         checkbox_layout.addWidget(self.conf['checkbox_additional_num'])
 
@@ -420,12 +420,12 @@ class MyApp(QWidget):
         # 获取每个勾选框的勾选状态
         meta["余额"] = self.conf['checkbox_balance'].isChecked()
         meta["归属地"] = self.conf['checkbox_belonging'].isChecked()
-        meta["付费方式"] = self.conf['checkbox_paytype'].isChecked()
+        meta["一证五卡数"] = self.conf['checkbox_paytype'].isChecked()
         meta["服务状态"] = self.conf['checkbox_service_state'].isChecked()
         meta["光猫型号"] = self.conf['checkbox_gpon'].isChecked()
         meta["带宽"] = self.conf['checkbox_bandwidth'].isChecked()
         meta["近3个月账户平均出账"] = self.conf['checkbox_avg_3month'].isChecked()
-        meta["副卡数量"] = self.conf['checkbox_additional_num'].isChecked()
+        meta["套餐成员"] = self.conf['checkbox_additional_num'].isChecked()
         meta["融合类型"] = self.conf['checkbox_fusion_type'].isChecked()
         meta["入网时间"] = self.conf['checkbox_access_time'].isChecked()
         meta["套餐使用查询"] = self.conf['checkbox_usage_minutes'].isChecked()

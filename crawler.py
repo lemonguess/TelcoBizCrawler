@@ -33,7 +33,7 @@ class Crawler:
     def search_phone1(self, tab, phone_number="13373000298"):
         """按手机号进入详情页"""
         meta = {}
-        meta["手机号"] = phone_number
+        meta["服务号码"] = phone_number
         tab.get("http://proxy.crm.he.ctc.com:9500/crm/assist/vector?assist=index")
         tab.wait.load_start()
         tab.actions.click('#qryCustomerInputStr').input(phone_number)
@@ -43,10 +43,7 @@ class Crawler:
         # 判断是否为主成员
         try:
             is_main = tab.ele('xpath://*[@id="prod_inst_info"]').text
-            if "主成员" not in is_main:
-                raise NotMainError("非主成员")
-            else:
-                meta["用户角色"] = "主成员"
+            meta["用户角色"] = re.findall(r"【(.*?)】", is_main)[0]
         except NotMainError:
             raise NotMainError("非主成员")
         except Exception as e:
@@ -56,7 +53,7 @@ class Crawler:
         # 1.1 归属地
         try:
             if self.conf.get("归属地"):
-                meta["归属地"] = tab.ele('xpath://*[@id="userQuick"]/div/div[2]/div[2]/span[2]').text
+                meta["归属地"] = tab.ele('xpath://*[@id="customer"]/div[2]').text
         except Exception as e:
             logger.error(e)
         # 1.2 余额
@@ -65,97 +62,201 @@ class Crawler:
                 meta["余额"] = tab.ele('xpath://*[@id="custCostInfo_dccTotalBalanceAvl"]').text
         except Exception as e:
             logger.error(e)
-        # 1.3 付费方式
+        # 1.3 一证五卡数
         try:
-            if self.conf.get("付费方式"):
-                meta["付费方式"] = tab.ele('xpath://*[@id="userQuick"]/div/div[2]/div[5]/span[2]').text
+            if self.conf.get("一证五卡数"):
+                meta["一证五卡数"] = tab.ele('xpath://*[@id="oneCertFiveCardNum"]/div[2]').text.strip()
         except Exception as e:
             logger.error(e)
         # 1.4 入网时间
         try:
             if self.conf.get("入网时间"):
-                meta["入网时间"] = tab.ele('xpath://*[@id="userQuick"]/div/div[2]/div[3]/span[2]').text
+                meta["入网时间"] = tab.ele('xpath://*[@id="userQuick"]/div/div[2]/div[4]/span[2]').text
         except Exception as e:
             logger.error(e)
         # 1.5 服务状态
         try:
             if self.conf.get("服务状态"):
-                meta["服务状态"] = tab.ele('xpath://*[@id="userQuick"]/div/div[2]/div[6]/span[2]').text
+                meta["服务状态"] = tab.ele('xpath://*[@id="userQuick"]/div/div[2]/div[7]/span[2]').text
         except Exception as e:
             logger.error(e)
         # 1.6 副卡数量
         try:
-            if self.conf.get("副卡数量"):
-                side_deck_text = tab.ele('xpath://*[@id="chooseAll"]').next().text
-                meta["副卡数量"] = len(re.findall(r'副成员', side_deck_text))
-        except Exception as e:
-            logger.error(e)
-        # 1.7 融合类型
-        try:
-            if self.conf.get("融合类型"):
-                side_deck_text = tab.ele('xpath://*[@id="chooseAll"]').next().text
-                # if "宽带" in side_deck_text and "IPTV" in side_deck_text:
-                #     meta["融合类型"] = "含宽带显示"
-                # elif "宽带" in side_deck_text and "IPTV" not in side_deck_text:
-                #     meta["融合类型"] = "含宽带和IPTV"
-                # elif "宽带" not in side_deck_text and "IPTV" in side_deck_text:
-                #     meta["融合类型"] = "含IPTV"
-                # else:
-                #     meta["融合类型"] = ""
-                if "宽带" in side_deck_text:
-                    meta["融合类型"] = "含宽带"
-                else:
-                    meta["融合类型"] = "单手机"
+            if self.conf.get("套餐成员"):
+                side_deck = tab.ele('xpath://*[@id="chooseAll"]').next()
+                key_count = {}  # 记录重复键的次数：如 副成员:1, 基础有线宽带:2
+                side_deck_list = side_deck.eles('.row package_list')
+                for item in side_deck_list:
+                    # 提取 Key（左侧名称：基础有线宽带/主成员/副成员...）
+                    key = item.ele('.col-md-3').text.strip()
+                    # 提取 Value（右侧详情：宽带_xxx/手机_xxx...）
+                    value = item.ele('.col-md-4').text.strip()
+                    # 5. 处理重复Key（自动命名：副成员1、副成员2、基础有线宽带1...）
+                    if key in key_count:
+                        key_count[key] += 1
+                        new_key = f"{key}{key_count[key]}"
+                    else:
+                        key_count[key] = 0
+                        new_key = key
+                    # 存入字典
+                    meta[new_key] = value
         except Exception as e:
             logger.error(e)
         # 2.获取用户画像
-        iframe = tab.get_frame(2)
-        # 2.1 光猫型号
+        iframe = tab.get_frame('xpath://iframe[contains(@src,"recommentSaleActivityPopupMain")]')
         try:
-            if self.conf.get("光猫型号"):
-                meta["光猫型号"] = iframe.ele('text=光猫型号').next().text
+            tag_list = iframe.eles('.user-tag-list')
+            # 遍历提取 Key + Value
+            for item in tag_list:
+                # 提取左侧键（是否橙分期/近3个月账户平均出账...）
+                key = item.ele('.text12 marginr12').text.strip()
+                # 提取右侧值（否/140.13...）
+                value = item.ele('.text12 floatr').text.strip()
+                # 存入字典
+                meta[key] = value
+            # 获取所有活动面板标题（一共5个，对应活动1~5）
+            container = iframe.ele('#accordion')
+            heads = container.eles('.panel-heading')
+            for idx, head in enumerate(heads, 1):
+                # 提取活动标题
+                act_title = head.ele('.panel-title').text.strip()
+                title = act_title.split("\n")[0]
+                # 组装成你要的格式
+                meta[f"活动信息{idx}"] = title
         except Exception as e:
             logger.error(e)
-        # 2.2 带宽
-        try:
-            if self.conf.get("带宽"):
-                meta["带宽"] = iframe.ele('text=带宽').next().text
-        except Exception as e:
-            logger.error(e)
-        # 2.3 近三月平均
-        try:
-            if self.conf.get("近3个月账户平均出账"):
-                meta["近3个月账户平均出账"] = iframe.ele('text=近3个月账户平均出账').next().text
-        except Exception as e:
-            logger.error(e)
+        # 采集话费明细
+        tab.ele('text=缴费').click()
+        tab.wait.load_start()
+        select_account_btn = tab.ele('xpath://*[@id="app"]/div/div[1]/div/div/section/div/div[2]/div[2]/div/div[2]/div/div[1]/span')
+        if select_account_btn:
+            youxiao_trs = tab.eles('xpath://*[@id="app"]/div/div[1]/div/div/section/div/div[2]/div[2]/div/div[2]/div/div[2]/div[1]/div[3]/table/tbody/tr')
+            for youxiao_tr in youxiao_trs:
+                if "有效" in youxiao_tr.text:
+                    youxiao_tr.ele('xpath://td[1]/div/label/span[1]/span').click()
+                    tab.ele('xpath://*[@id="app"]/div/div[1]/div/div/section/div/div[2]/div[2]/div/div[2]/div/div[2]/div[2]/button').click()
+                    break
+            tab.wait.load_start()
+        tab.ele('text=话费使用').click()
+        tab.wait.load_start()
+        month_labels = ["本月", "上月", "上上月"]
+        current_text = ""
+        for i in range(3):
+            try:
+                tab.ele('text=查询月份').next().click()
+                time.sleep(0.5)
+                month_order = ["一月", "二月", "三月", "四月", "五月", "六月",
+                               "七月", "八月", "九月", "十月", "十一月", "十二月"]
+                if not current_text:
+                    current_td = tab.ele(
+                        'xpath://table[contains(@class,"el-month-table")]//td[contains(@class,"current") and contains(@class,"today")]')
+                    current_text = current_td.ele('xpath://a').text.strip()
+                current_idx = month_order.index(current_text)
+                target_idx = current_idx - i
+                if target_idx >= 0:
+                    # 同年，直接点
+                    target_text = month_order[target_idx]
+                    tab.ele(f'xpath://table[contains(@class,"el-month-table")]//a[text()="{target_text}"]').click()
+                else:
+                    # 跨年：点 « 切换上一年，再点对应月份
+                    final_idx = 12 + target_idx  # -1->11(十二月), -2->10(十一月)
+                    target_text = month_order[final_idx]
+                    # 点前一年按钮
+                    tab.ele(
+                        'xpath://div[contains(@class,"el-date-picker__header")]//button[@aria-label="前一年"]').click()
+                    time.sleep(0.3)
+                    tab.ele(f'xpath://table[contains(@class,"el-month-table")]//a[text()="{target_text}"]').click()
+
+                # 点击查询
+                tab.ele('xpath://*[@id="app"]/div/div[1]/div/div/section/div/div[2]/div[1]/div/div[4]/div/div[2]/div/form/div/div[3]/button').click()
+                label = month_labels[i]
+                time.sleep(1)
+                # 解析套餐使用查询记录
+                table_div = tab.ele("text=套餐使用查询记录").parent().next()
+                records = self.parse_package_usage(table_div.html)
+                for idx, record in enumerate(records, 1):
+                    for field, value in record.items():
+                        meta[f"{label}-套餐使用查询记录-{field}{idx}"] = value
+
+                # 解析费用明细
+                table_div = tab.ele("text=费用明细").parent().next()
+                records = self.parse_fee_detail(table_div.html)
+                for idx, record in enumerate(records, 1):
+                    for field, value in record.items():
+                        meta[f"{label}-费用明细-{field}{idx}"] = value
+
+            except Exception as e:
+                logger.error(f"采集{month_labels[i]}数据失败: {e}")
+                continue
+        # 点击关闭
+        tab.ele('xpath://*[@id="userQuickToPayDialog"]/div[2]/div/div[2]/div/div[1]/div[2]/button').click()
         # 3.采集主号码销售品信息
         for i in range(5):
             try:
-                main_phone_ele = tab.ele('xpath://*[@id="chooseAll"]').next().ele('text:主成员').after(index=2)
+                main_phone_ele = tab.ele('xpath://*[@id="chooseAll"]').next().ele(f'text:{meta["用户角色"]}').after(index=2)
                 main_phone_frame = main_phone_ele.click.for_new_tab()
-                # main_phone_frame.wait.load_start()
-                # main_phone_frame.ele('xpath://*[@id="accountTab1"]/li[3]/a').click()  # 点击销售品信息
+                meta["安装地址"] = main_phone_frame.ele('xpath://*[@id="acct-11"]/div/div[1]/div/table/tbody/tr[5]/td[3]/table/tbody/tr/td[2]').text
                 main_phone_frame.ele('text=销售品信息').click()  # 点击销售品信息
-                # main_phone_frame.wait.load_start()
-                main_phone_divs = main_phone_frame.ele('text=附属销售品').next().eles('xpath:div')
-                all_info = []
-                for main_phone_div in main_phone_divs.filter.displayed():  # 筛选出显示的元素列表并逐个打印文本
-                    if not self.conf["主号码销售品信息"]:
-                        all_info.append(main_phone_div.text)
-                    else:
-                        for sale_info in self.conf["主号码销售品信息"]:
-                            if sale_info in main_phone_div.text:
-                                if self.conf["主号码销售品信息-排除项"]:
-                                    for not_sale_info in self.conf["主号码销售品信息-排除项"]:
-                                        if not_sale_info in main_phone_div.text:
-                                            meta[f"主号码-{sale_info}"] = ""
-                                            break
-                                        else:
-                                            meta[f"主号码-{sale_info}"] = main_phone_div.text
-                                else:
-                                    meta[f"主号码-{sale_info}"] = main_phone_div.text
-                if not self.conf["主号码销售品信息"]:
-                    meta["主号码销售品信息"] = " | ".join(all_info)
+                section1 = main_phone_frame.ele(f'xpath://h5[contains(text(),"销售品信息（生效）")]/following::table[1]')
+                if section1:
+                    main_offers = section1.eles(
+                        'xpath:.//td[text()="主销售品"]/following-sibling::td//a[@name="offerName"]')
+                    meta["销售品信息（生效）- 主销售品"] = " | ".join([ele.text.strip() for ele in main_offers]) if main_offers else "无"
+
+                    # 提取附属销售品
+                    attr_offers = section1.eles(
+                        'xpath:.//td[text()="附属销售品"]/following-sibling::td//a[@name="offerName"]')
+                    meta["销售品信息（生效）- 附属销售品"] = " | ".join([ele.text.strip() for ele in attr_offers]) if attr_offers else "无"
+
+                    # 提取账户优惠销售品
+                    account_offers = section1.eles('xpath:.//td[text()="账户优惠销售品"]/following-sibling::td//a')
+                    account_text = [ele.text.strip() for ele in account_offers]
+                    meta["销售品信息（生效）- 账户优惠销售品"] = " | ".join(account_text) if account_text else "无"
+                section2 = main_phone_frame.ele(f'xpath://h5[contains(text(),"销售品信息（将生效）")]/following::table[1]')
+                if section2:
+                    main_offers = section1.eles(
+                        'xpath:.//td[text()="主销售品"]/following-sibling::td//a[@name="offerName"]')
+                    meta["销售品信息（将生效）- 主销售品"] = " | ".join(
+                        [ele.text.strip() for ele in main_offers]) if main_offers else "无"
+
+                    # 提取附属销售品
+                    attr_offers = section1.eles(
+                        'xpath:.//td[text()="附属销售品"]/following-sibling::td//a[@name="offerName"]')
+                    meta["销售品信息（将生效）- 附属销售品"] = " | ".join(
+                        [ele.text.strip() for ele in attr_offers]) if attr_offers else "无"
+
+                    # 提取账户优惠销售品
+                    account_offers = section1.eles('xpath://td[text()="账户优惠销售品"]/following-sibling::td//a')
+                    account_text = [ele.text.strip() for ele in account_offers]
+                    meta["销售品信息（将生效）- 账户优惠销售品"] = " | ".join(account_text) if account_text else "无"
+                # 话费返回记录
+                main_phone_frame.ele('text=账务信息').click() # 点击财务信息
+                time.sleep(2)
+                main_phone_frame.ele('text=划拨历史').click()
+                time.sleep(2)
+                main_phone_frame.ele('text=提取密码').click()
+                time.sleep(2)
+                query_btn = main_phone_frame.ele('xpath://*[@id="app"]/div/div[1]/div/div/section/div/form/div[1]/div[4]/button')
+                query_btn.click()
+                search_container = main_phone_frame.ele('.searchContainer')
+                if search_container:
+                    table_body = main_phone_frame.ele('.el-table__body')
+                    rows = main_phone_frame.eles('css:.el-table__body tr.el-table__row')
+                    # 3. 自动读取表头（动态获取，不写死）
+                    # ==========================
+                    header_row = search_container.ele('.has-gutter')
+                    headers = header_row.text.split("\n\t")
+                    for idx, tr in enumerate(rows):
+                        cells = tr.eles('css:.cell.el-tooltip')
+                        if not cells:
+                            continue
+
+                        row_data = [c.text.strip() for c in cells]
+
+                        # 遍历字段，逐个写入 meta，自动编号：0、1、2...
+                        for field_idx, field_name in enumerate(headers):
+                            key = f"话费_{field_name}_{idx+1}"  # 自动编号
+                            meta[key] = row_data[field_idx] if field_idx < len(row_data) else ""
                 break
             except Exception as e:
                 logger.error(e)
@@ -196,6 +297,7 @@ class Crawler:
                 logger.error(e)
                 continue
             finally:
+                logger.info("没有基础有限宽带业务信息")
                 try:
                     basic_wireline_frame.close()
                 except:
@@ -276,39 +378,145 @@ class Crawler:
                 # meta[f"{mon_text}_套餐费用明细"] = table_div.html
                 meta[f"{mon_text}_套餐费用明细"] = self.parse_html_to_json_2(table_div.html)
         return meta
+
+    def parse_package_usage(self, html_content):
+        """
+        解析套餐使用查询记录表，正确处理 rowspan 合并单元格。
+        返回列表，每个元素是一条完整记录的字典。
+        """
+        soup = BeautifulSoup(html_content, 'lxml')
+
+        # 只取主表体（避免 el-table__fixed 里的镜像 tbody 重复）
+        main_wrapper = soup.find('div', class_='el-table__body-wrapper')
+        if not main_wrapper:
+            return []
+
+        rows = main_wrapper.select('tr.el-table__row')
+        if not rows:
+            return []
+
+        # 列名顺序（跳过第0列radio，从第1列开始）
+        col_names = ['销售品实例标识', '套餐名称', '销售品类型', '业务内容', '套餐包含', '实际使用', '剩余量']
+        # 对应 td 索引（HTML里第0列是radio hidden，1~7是数据列）
+        # rowspan 填充池：col_idx -> (剩余行数, 值)
+        rowspan_pool = {}  # {col_idx: [remaining_rows, value]}
+
+        # 每条"业务内容"行对应一条记录，rowspan 列的值从池里取
+        results = []
+
+        for tr in rows:
+            tds = tr.find_all('td', recursive=False)
+
+            # 先填入 rowspan 池里已有的值，再插入本行新 td
+            # 重建本行完整7列（col 1~7）
+            full_row = {}  # col_idx(1-based) -> text
+
+            # 填充 rowspan 延续的列
+            for col_idx, pool_item in list(rowspan_pool.items()):
+                full_row[col_idx] = pool_item[1]
+                pool_item[0] -= 1
+                if pool_item[0] <= 0:
+                    del rowspan_pool[col_idx]
+
+            # 填充本行新出现的 td（跳过 col 0 radio）
+            # 需要按顺序插入到 full_row 的空位
+            td_iter = iter(tds)
+            for col_idx in range(0, 8):  # 0=radio, 1~7=数据
+                if col_idx in full_row:
+                    continue  # 被 rowspan 占用
+                try:
+                    td = next(td_iter)
+                except StopIteration:
+                    break
+
+                text = td.get_text(strip=True)
+                rowspan = int(td.get('rowspan', 1))
+
+                if col_idx == 0:
+                    # radio 列跳过
+                    if rowspan > 1:
+                        rowspan_pool[col_idx] = [rowspan - 1, text]
+                    continue
+
+                full_row[col_idx] = text
+                if rowspan > 1:
+                    rowspan_pool[col_idx] = [rowspan - 1, text]
+
+            # 按 col_names 顺序组装记录（col 1=销售品实例标识 ... col 7=剩余量）
+            record = {}
+            for i, name in enumerate(col_names):
+                record[name] = full_row.get(i + 1, '')
+
+            results.append(record)
+
+        # 去重
+        seen = set()
+        unique = []
+        for r in results:
+            key = tuple(r.items())
+            if key not in seen:
+                seen.add(key)
+                unique.append(r)
+
+        return unique
+
+    def parse_fee_detail(self, html_content):
+        """
+        解析费用明细表（无 rowspan，简单提取）。
+        返回列表，每个元素是一条记录字典，排除合计行。
+        """
+        soup = BeautifulSoup(html_content, 'lxml')
+
+        # 提取表头
+        headers = [th.get_text(strip=True) for th in soup.select('thead th')]
+
+        results = []
+        for tr in soup.select('tr.el-table__row'):
+            cells = tr.find_all('td', recursive=False)
+            if not cells:
+                continue
+            row = {headers[i]: cells[i].get_text(strip=True) for i in range(min(len(headers), len(cells)))}
+
+            # 跳过合计行（号码为空）
+            if not row.get('号码', '').strip():
+                continue
+
+            results.append(row)
+
+        return results
     def single_task(self, phone_number):
         logger.info(f"执行号码任务：【{phone_number}】")
         for i in range(5):
             try:
                 tab1 = self.page.new_tab()
-                meta1 = self.search_phone1(tab1, phone_number)
+                meta = self.search_phone1(tab1, phone_number)
                 break
             except NotMainError:
                 logger.error(f"号码【{phone_number}】非主成员，结束任务")
                 self.store.process_item(item={"手机号":phone_number, "用户角色":"非主成员"})
                 return
             except Exception as e:
-                meta1 = {"手机号": phone_number}
+                meta = {"手机号": phone_number}
                 logger.error(f"号码【{phone_number}】采集详情或销售品信息失败,重试【{i+1}】次：\n{e}")
                 continue
             finally:
                 tab1.close()
-        logger.info(f"号码【{phone_number}】采集详情信息成功，继续采集余额信息...")
+        logger.info(f"号码【{phone_number}】采集详情信息成功")
         # logger.info(json.dumps(meta1, ensure_ascii=False, indent=4))
-        for i in range(10):
-            try:
-                tab2 = self.page.new_tab()
-                meta2 = self.search_phone2(tab2, phone_number)
-                break
-            except Exception as e:
-                logger.error(f"号码【{phone_number}】采集余额信息失败,重试【{i+1}】次：\n{e}")
-                meta2 = {}
-                continue
-            finally:
-                tab2.close()
-        logger.info(f"号码【{phone_number}】采集余额信息成功...")
-        meta = meta1 | meta2
-        logger.info(f"号码【{phone_number}】汇总信息:::")
+        # for i in range(10):
+        #     try:
+        #         tab2 = self.page.new_tab()
+        #         meta2 = self.search_phone2(tab2, phone_number)
+        #         break
+        #     except Exception as e:
+        #         logger.error(f"号码【{phone_number}】采集余额信息失败,重试【{i+1}】次：\n{e}")
+        #         meta2 = {}
+        #         continue
+        #     finally:
+        #         tab2.close()
+        # logger.info(f"号码【{phone_number}】采集余额信息成功...")
+        # meta = meta1 | meta2
+        # logger.info(f"号码【{phone_number}】汇总信息:::")
         meta["入库时间"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         logger.info(json.dumps(meta, ensure_ascii=False, indent=4))
         # todo 数据入库

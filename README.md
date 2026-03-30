@@ -123,7 +123,7 @@ python setup.py build_ext --inplace
 
 ```bash
 cd d:\workspace\PartTimeJobs\Dianxin\dianxinPro
-pyinstaller main.spec
+pyinstaller -F -w -i logo.ico main.py
 ```
 
 `main.spec` 中指定了：
@@ -137,13 +137,6 @@ pyinstaller main.spec
 
 之后即可在目标机器上直接运行 `dist/main.exe`，无需安装 Python（需要目标环境具备可用浏览器及网络访问权限）。
 
-### 3. 打包激活码校验工具（可选）
-
-如需单独分发激活工具（`verifyUI.py`），可以参考以下命令打包：
-
-```bash
-pyinstaller -F -w -i logo.ico verifyUI.py
-```
 
 - `-F`：单文件打包  
 - `-w`：窗口模式（不显示控制台）  
