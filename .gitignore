@@ -1,5 +1,6 @@
 chrome
 logs/
+db.db
 .vscode/
 .idea/
 __pycache__/
@@ -8,3 +9,11 @@ input/
 *.exe
 build/
 *.zip
+.idea/
+.vscode/
+dist/
+test/
+license-control-with-rsa/
+*.txt
+文档/
+*.spec

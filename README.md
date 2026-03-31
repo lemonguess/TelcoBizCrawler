@@ -1,155 +1,89 @@
-## 电信业务查询系统（dianxinPro）
+# TelcoBizCrawler (运营商业务爬虫)
 
-基于 PyQt5 的桌面工具，通过浏览器自动化登录电信 CRM，批量查询号码的账户信息、宽带信息、套餐使用及费用信息，并将结果保存至本地 SQLite 数据库和导出为 Excel。
+![Python](https://img.shields.io/badge/Python-3.10%2B-blue)
+![DrissionPage](https://img.shields.io/badge/DrissionPage-Web%20Automation-brightgreen)
+![PyQt5](https://img.shields.io/badge/PyQt5-GUI-orange)
 
----
+## 📖 项目简介 (Introduction)
 
-## 项目结构概览
+**TelcoBizCrawler** 是一个基于 Python 和 DrissionPage 开发的高效自动化爬虫工具，专为批量查询和采集**电信/移动/联通/ 运营商用户的核心业务数据**而设计。
+通过本系统，您可以实现**批量导入手机号码**，自动化执行复杂的页面穿梭、iframe 切换与表格解析，将庞杂的运营商业务数据转化为结构化信息。
 
-- `main.py`：主程序入口和图形界面，负责参数配置、任务启动、进度查看与导出  
-  - 勾选需要采集的字段（余额、归属地、融合类型等）  
-  - 配置并发进程数与任务间隔  
-  - 选择导入号码文件与浏览器路径  
-  - 启动采集、查看进度、刷新采集内容、导出到 Excel  
-- `crawler.py`：核心采集逻辑  
-  - 使用 `DrissionPage` 驱动浏览器（Chromium 内核）  
-  - 登录电信 CRM，按号码进入详情页  
-  - 采集基础信息、融合类型、宽带信息、套餐使用和费用明细等  
-  - 按配置项（勾选框）决定采集字段  
-  - 使用线程池按并发配置批量执行任务，并写入 SQLite
-- `utils/`：工具模块  
-  - `log_util.py`：彩色日志与按日分割的本地日志文件  
-  - `sqlUtil.py`：SQLite 写入封装（`ItemToSQLite`）  
-  - `models.py`：利用 SQLAlchemy 动态建表工具（`create_dynamic_table`）  
-  - `create_new_table.py`：辅助创建采集结果表（当前逻辑在 `main.py` 中注释掉）  
-  - `desUtil.py` / 相关编译产物：授权与加解密相关逻辑（供激活功能使用）
-- `verifyUI.py`：激活码校验界面  
-  - 调用 `utils.desUtil.Register` 获取机器码、校验激活码  
-  - 可单独作为“授权工具”使用
-- `db.db`：SQLite 数据库文件  
-  - 采集结果按任务自动建表，表名为启动时的时间戳（例如 `2026-03-19 11:58:36`）  
-- `config.json`：示例配置 / 运行过程中产生的配置文件  
-  - 存放勾选字段、并发参数、浏览器路径、号码列表等信息  
-- `main.spec`：PyInstaller 打包配置，用于将 `main.py` 打包为 Windows 可执行文件  
-- `dist/`：打包生成的可执行文件目录  
-  - `main.exe`：主程序打包结果  
-  - `311/main.exe`：按不同 Python 版本或配置生成的可执行文件  
-- `build/`：PyInstaller 打包中间文件目录  
-- `license-control-with-rsa/`：授权算法示例工程（Java / Python / PyQt5）  
-  - 内含 RSA 相关工具与说明 (`README.md`)  
-- `test/`、`utils/build/` 等：测试脚本与 Cython 扩展编译产物
+适合需要进行运营商数据核查、套餐余量监控、用户画像分析等业务场景。
 
-> 代码参考：  
-> - [main.py](file:///d:/workspace/PartTimeJobs/Dianxin/dianxinPro/main.py)  
-> - [crawler.py](file:///d:/workspace/PartTimeJobs/Dianxin/dianxinPro/crawler.py)  
-> - [utils/log_util.py](file:///d:/workspace/PartTimeJobs/Dianxin/dianxinPro/utils/log_util.py)  
-> - [utils/models.py](file:///d:/workspace/PartTimeJobs/Dianxin/dianxinPro/utils/models.py)  
-> - [verifyUI.py](file:///d:/workspace/PartTimeJobs/Dianxin/dianxinPro/verifyUI.py)  
-> - [main.spec](file:///d:/workspace/PartTimeJobs/Dianxin/dianxinPro/main.spec)
+![采集结果展示](assets/dianxin.png)
+![采集结果展示](assets/微信图片_20241128160233.png)
 
----
+## ✨ 核心业务采集能力 (Key Features)
 
-## 运行环境
+系统深入运营商核心业务办理与查询页面，重点实现了以下关键数据的自动化采集：
 
-- 操作系统：Windows（推荐，当前打包目标）  
-- Python：3.x（需支持 PyQt5、DrissionPage 等依赖）  
-- 浏览器：Chromium 内核浏览器（可以是独立的 `chrome.exe`，也可以是项目随附的便携版）  
+- **📦 套餐详情与基础业务**：主套餐名称、基础有线宽带明细、副卡成员结构、一证五卡数量等。
+- **📋 套餐包含业务内容**：全面解析并拉取销售品信息（涵盖主销售品、附属销售品、账户优惠销售品等），剥离冗余数据。
+- **⏳ 套餐生效及失效状态**：精准提取各项业务与销售品的**生效时间（YYYY-MM-DD）**与**失效时间**，并识别“是否将生效”等关键状态。
+- **💰 套餐资费标准与历史账单**：自动化抓取近三个月套餐使用费用明细、话费划拨历史、账户余额状态及实际出账金额。
+- **📊 套餐余量信息**：近三个月套餐使用记录分析，包含流量、语音的实际使用量、剩余量及溢出情况。
+- **🏷️ 深度用户画像标签**：自动提取高价值画像标签（如：用户稳定性、是否5G终端、靓号抵消、最早协议到期、橙分期协议、光猫型号等）。
+- **🚀 批量自动化查询**：支持**批量导入号码**文件，程序通过队列自动挂机执行，并将采集结果统一结构化写入 SQLite 数据库及 JSON 文件。
 
-### 主要第三方依赖（从源码运行时需要）
+## 🛠️ 技术栈 (Tech Stack)
 
-建议使用虚拟环境并手动安装以下依赖（根据实际环境调整版本）：  
+- **Python 3.10+**: 核心开发语言。
+- **DrissionPage**: 强大的 Web 自动化工具，兼具 requests 的收发包速度与 Selenium 的浏览器控制功能，完美应对复杂的页面反爬与 iframe 嵌套。
+- **PyQt5**: 构建直观、友好的本地桌面 GUI 界面，方便业务人员直接操作。
+- **SQLite**: 轻量级数据库，用于数据的结构化落地与动态建表存储。
 
+## 📂 界面展示 (Screenshots)
+
+> 💡 **提示**：以下图片存放在项目的 `assets/` 目录下。
+
+### 主操作界面
+![主操作界面](assets/main_ui.png)
+
+### 批量导入与采集过程
+![批量采集过程](assets/crawler_process.png)
+
+
+## 🚀 快速开始 (Quick Start)
+
+### 1. 环境准备
+推荐使用 Conda 创建独立的虚拟环境：
 ```bash
-pip install PyQt5 DrissionPage lxml beautifulsoup4 openpyxl sqlalchemy colorlog concurrent-log-handler
-pip install pyinstaller cython
+conda create -n dianxin_env python=3.10
+conda activate dianxin_env
 ```
 
-> 说明：仓库中已包含部分编译好的二进制文件（如 `utils/desUtil.pyd` 等），通常可以直接使用，无需重新编译。
-
----
-
-## 源码启动方式
-
-1. 进入项目根目录：
-
-   ```bash
-   cd d:\workspace\PartTimeJobs\Dianxin\dianxinPro
-   ```
-
-2. 安装依赖（见“运行环境”部分）。
-
-3. 启动主程序界面：
-
-   ```bash
-   python main.py
-   ```
-
-4. 在图形界面中完成以下操作：
-   - 勾选需要采集的字段（余额、归属地、付费方式、服务状态、光猫型号、带宽、近三月平均出账、副卡数量、融合类型、入网时间、套餐使用查询、套餐明细查询等）；  
-   - 设置“并发进程数”和“每并发任务间隔时间（秒）”；  
-   - 通过“导入号码”选择包含号码列表的文本文件（每行一个号码）；  
-   - 通过“选择浏览器”指定 `chrome.exe` 路径（或其他兼容浏览器）；  
-   - 点击“开始”按钮后，根据提示在浏览器中完成登录；  
-   - 登录完成后确认开始采集，程序会按并发配置批量执行任务；  
-   - 使用“查看进度”按钮查看当前采集进度；  
-   - 使用“刷新采集内容”从 SQLite 数据库中加载最新结果到表格；  
-   - 使用“导出到Excel”将当前表格数据导出为 `.xlsx` 文件。
-
-5. 采集数据存储：
-   - 数据会写入本地 `db.db` 数据库；  
-   - 每次任务会使用启动时刻生成一个新的表名（形如 `YYYY-MM-DD HH:MM:SS`）；  
-   - 界面中的“刷新采集内容”会按当前任务的表名查询并展示数据。
-
----
-
-## 打包说明
-
-项目使用 PyInstaller 进行打包，配置文件为根目录下的 `main.spec`。  
-
-### 1. （可选）编译授权相关 Cython 模块
-
-如果需要重新编译授权模块（通常用于 `verifyUI.py` / 授权功能），可在 `utils/` 目录下执行：
-
+### 2. 安装依赖
+请确保安装项目中列出的所有依赖库：
 ```bash
-cd utils
-python setup.py build_ext --inplace
+pip install -r requirements.txt
 ```
 
-> 仓库中已包含已编译好的 `.pyd` 文件，一般情况下可以跳过此步骤。
-
-### 2. 打包主程序为 Windows 可执行文件
-
-在项目根目录执行：
-
+### 3. 启动项目
 ```bash
-cd d:\workspace\PartTimeJobs\Dianxin\dianxinPro
+python main.py
+```
+在弹出的 GUI 界面中，导入待查询号码列表，配置好采集字段，点击“开始采集”即可。
+
+### 4. 项目打包 (Build)
+如果需要将程序打包为可执行的独立 Windows 应用程序 (`.exe`)，请先确保安装了 `pyinstaller`，然后在项目根目录下执行以下命令：
+```bash
 pyinstaller -F -w -i logo.ico main.py
 ```
+> **参数说明：**
+> - `-F`: 打包成一个独立的 exe 文件。
+> - `-w`: 运行时不显示命令行控制台黑窗口（适用于 PyQt GUI 程序）。
+> - `-i logo.ico`: 指定生成的 exe 文件的图标（请确保目录下有 `logo.ico` 文件）。
 
-`main.spec` 中指定了：
-- 入口脚本：`main.py`  
-- 图标：`logo.ico`  
-- 无控制台窗口（`console=False`）  
+## 📝 开发与维护说明 (Development)
+- **选择器更新**：由于运营商业务页面结构经常发生微调，爬虫代码中大量使用了 XPath 和 CSS 选择器（主要集中在 `crawler.py` 中）。若出现无法抓取的情况，请优先检查对应元素的定位规则是否发生变化。
+- **反爬应对**：DrissionPage 在底层规避了大量 WebDriver 检测，但在高频批量查询时，建议控制并发请求频率。
 
-执行完成后：
-- 打包结果在 `dist/` 目录下，主要为：`dist/main.exe`；  
-- 中间构建文件在 `build/` 目录下。  
+## ⚠️ 免责声明 (Disclaimer)
+本项目仅供学习与技术交流使用，请勿用于任何非法用途。数据采集行为需严格遵守当地法律法规及目标网站的服务条款。请确保您拥有合法授权来处理和查询相关业务数据。
 
-之后即可在目标机器上直接运行 `dist/main.exe`，无需安装 Python（需要目标环境具备可用浏览器及网络访问权限）。
+## 联系我
+- **邮箱**：lemon_guess@163.com
+- **微信**：lemon_guess
 
-
-- `-F`：单文件打包  
-- `-w`：窗口模式（不显示控制台）  
-- `-i logo.ico`：使用项目自带图标  
-
-打包完成后，生成的可执行文件同样位于 `dist/` 目录。
-
----
-
-## 运行 dist 下的可执行文件
-
-- 主程序：直接双击 `dist/main.exe` 即可启动图形界面，使用方式与源码运行一致；  
-- 激活工具（如已打包）：双击对应 exe，按照界面提示复制本地机器码并输入激活码进行校验。  
-
-> 建议优先使用已打包的 exe 在生产环境部署，开发调试时再使用 `python main.py` 运行源码。
-
+![微信号](assets/wechat.jpg)
