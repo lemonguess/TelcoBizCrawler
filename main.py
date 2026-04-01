@@ -21,6 +21,7 @@ import threading
 from openpyxl import Workbook
 import sqlite3
 from PyQt5.QtGui import QPixmap, QIcon
+from PyQt5.QtCore import pyqtSignal
 from PyQt5.QtWidgets import QApplication, QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel, QCheckBox, \
     QFileDialog, QComboBox, QLineEdit, QTableWidget, QTableWidgetItem, QMessageBox, QSpinBox, QFrame
 
@@ -35,6 +36,9 @@ def add_line(main_layout):
     return main_layout
 
 class MyApp(QWidget):
+    # 定义一个信号，用于在数据入库后触发界面刷新
+    data_saved_signal = pyqtSignal()
+    
     def __init__(self):
         super().__init__()
         self.conf = {}
@@ -50,58 +54,30 @@ class MyApp(QWidget):
         # 左上角的 logo 部分
         self.setWindowIcon(QIcon('logo.ico'))
         main_layout = add_line(main_layout)  # 创建一条横线
-        # 勾选框区域: 同一行显示
-        checkbox_layout = QHBoxLayout()
-        # 设置勾选框并默认选中
-        self.conf['checkbox_balance'] = QCheckBox('余额')
-        self.conf['checkbox_balance'].setChecked(True)  # 默认勾选
-        checkbox_layout.addWidget(self.conf['checkbox_balance'])
-
-        self.conf['checkbox_belonging'] = QCheckBox('归属地')
-        self.conf['checkbox_belonging'].setChecked(True)  # 默认勾选
-        checkbox_layout.addWidget(self.conf['checkbox_belonging'])
-
-        self.conf['checkbox_paytype'] = QCheckBox('一证五卡数')
-        self.conf['checkbox_paytype'].setChecked(True)  # 默认勾选
-        checkbox_layout.addWidget(self.conf['checkbox_paytype'])
-
-        self.conf['checkbox_service_state'] = QCheckBox('服务状态')
-        self.conf['checkbox_service_state'].setChecked(True)  # 默认勾选
-        checkbox_layout.addWidget(self.conf['checkbox_service_state'])
-
-        self.conf['checkbox_additional_num'] = QCheckBox('套餐成员')
-        self.conf['checkbox_additional_num'].setChecked(True)  # 默认勾选
-        checkbox_layout.addWidget(self.conf['checkbox_additional_num'])
-
-        self.conf['checkbox_gpon'] = QCheckBox('光猫型号')
-        self.conf['checkbox_gpon'].setChecked(True)  # 默认勾选
-        checkbox_layout.addWidget(self.conf['checkbox_gpon'])
-
-        self.conf['checkbox_bandwidth'] = QCheckBox('带宽')
-        self.conf['checkbox_bandwidth'].setChecked(True)  # 默认勾选
-        checkbox_layout.addWidget(self.conf['checkbox_bandwidth'])
-
-        self.conf['checkbox_avg_3month'] = QCheckBox('近3月平均出账')
-        self.conf['checkbox_avg_3month'].setChecked(True)  # 默认勾选
-        checkbox_layout.addWidget(self.conf['checkbox_avg_3month'])
-
-        self.conf['checkbox_fusion_type'] = QCheckBox('融合类型')
-        self.conf['checkbox_fusion_type'].setChecked(True)  # 默认勾选
-        checkbox_layout.addWidget(self.conf['checkbox_fusion_type'])
-
-        self.conf['checkbox_access_time'] = QCheckBox('入网时间')
-        self.conf['checkbox_access_time'].setChecked(True)  # 默认勾选
-        checkbox_layout.addWidget(self.conf['checkbox_access_time'])
-
-        self.conf['checkbox_usage_minutes'] = QCheckBox('套餐使用查询')
-        self.conf['checkbox_usage_minutes'].setChecked(True)  # 默认勾选
-        checkbox_layout.addWidget(self.conf['checkbox_usage_minutes'])
-
-        self.conf['checkbox_usage_flow'] = QCheckBox('套餐明细查询')
-        self.conf['checkbox_usage_flow'].setChecked(True)  # 默认勾选
-        checkbox_layout.addWidget(self.conf['checkbox_usage_flow'])
-
-        main_layout.addLayout(checkbox_layout)
+        # 新的勾选项
+        self.checkboxes = {}
+        # 1. 基础有线宽带销售品信息
+        # 2. 划拨历史
+        # 3. 套餐使用查询
+        # 4. 套餐明细查询
+        labels = [
+            '基础有线宽带销售品信息', '划拨历史', '套餐使用查询', '套餐费用明细'
+        ]
+        
+        # 将复选框分行放置，每行4个
+        for i in range(0, len(labels), 4):
+            row_layout = QHBoxLayout()
+            for j in range(4):
+                if i + j < len(labels):
+                    label = labels[i + j]
+                    cb = QCheckBox(label)
+                    cb.setChecked(True)  # 默认勾选
+                    self.checkboxes[label] = cb
+                    row_layout.addWidget(cb)
+                else:
+                    # 补齐空白
+                    row_layout.addStretch()
+            main_layout.addLayout(row_layout)
         main_layout = add_line(main_layout)  # 创建一条横线
         # 参数1 销售品信息: 输入框和标签
         param1_layout = QVBoxLayout()
@@ -110,28 +86,14 @@ class MyApp(QWidget):
         param1_layout.addWidget(param1_label)
         param1_layout.addWidget(self.param1_input)
         main_layout.addLayout(param1_layout)
-        # 参数2: 输入框和标签
-        param2_layout = QVBoxLayout()
-        param2_label = QLabel('宽带号销售品信息(命中原则):')
-        self.param2_input = QLineEdit()
-        param1_layout.addWidget(param2_label)
-        param1_layout.addWidget(self.param2_input)
-        main_layout.addLayout(param2_layout)
         ###################################################
         # 参数3 销售品信息: 输入框和标签
         param3_layout = QVBoxLayout()
         param3_label = QLabel('主号码销售品信息(反选原则):')
         self.param3_input = QLineEdit()
-        param1_layout.addWidget(param3_label)
-        param1_layout.addWidget(self.param3_input)
+        param3_layout.addWidget(param3_label)
+        param3_layout.addWidget(self.param3_input)
         main_layout.addLayout(param3_layout)
-        # 参数4: 输入框和标签
-        param4_layout = QVBoxLayout()
-        param4_label = QLabel('宽带号销售品信息(反选原则):')
-        self.param4_input = QLineEdit()
-        param1_layout.addWidget(param4_label)
-        param1_layout.addWidget(self.param4_input)
-        main_layout.addLayout(param4_layout)
         main_layout = add_line(main_layout)  # 创建一条横线
         ###################################################
         # 添加两个整数输入框在同一行显示
@@ -139,9 +101,11 @@ class MyApp(QWidget):
         int_param1_label = QLabel('并发进程数:')
         self.int_param1_input = QSpinBox()  # 整数输入框1
         self.int_param1_input.setRange(1, 20)  # 设置范围
-        int_param2_label = QLabel('    |    每并发任务间隔时间(秒)：')
+        self.int_param1_input.setValue(2) # 默认值为2
+        int_param2_label = QLabel('    |    每并发任务间隔时间(0代表随机1~5秒)：')
         self.int_param2_input = QSpinBox()  # 整数输入框2
-        self.int_param2_input.setRange(1, 10000)  # 设置范围
+        self.int_param2_input.setRange(0, 10000)  # 设置范围
+        self.int_param2_input.setValue(0) # 默认值为0
         int_param_layout.addWidget(int_param1_label)
         int_param_layout.addWidget(self.int_param1_input)
         int_param_layout.addWidget(int_param2_label)
@@ -229,6 +193,10 @@ class MyApp(QWidget):
         self.setGeometry(int(x), int(y),int(width), int(height*1.5))
 
         self.setWindowTitle('电信业务查询系统')
+        
+        # 将信号绑定到刷新函数
+        self.data_saved_signal.connect(self.show_table_info)
+        
         self.show()
 
     def start_background_thread(self):
@@ -255,7 +223,7 @@ class MyApp(QWidget):
             # 启动后台线程查询表格
             self.start_background_thread()
             # 2.登陆
-            self.crawler = Crawler(meta)
+            self.crawler = Crawler(meta, self.data_saved_signal)
             print("开始登录...")
             self.crawler.loggin()
             self.show_popup(msg="请完成登陆后再关闭该页面！")
@@ -418,24 +386,18 @@ class MyApp(QWidget):
     def get_checked_status(self):
         meta = {}
         # 获取每个勾选框的勾选状态
-        meta["余额"] = self.conf['checkbox_balance'].isChecked()
-        meta["归属地"] = self.conf['checkbox_belonging'].isChecked()
-        meta["一证五卡数"] = self.conf['checkbox_paytype'].isChecked()
-        meta["服务状态"] = self.conf['checkbox_service_state'].isChecked()
-        meta["光猫型号"] = self.conf['checkbox_gpon'].isChecked()
-        meta["带宽"] = self.conf['checkbox_bandwidth'].isChecked()
-        meta["近3个月账户平均出账"] = self.conf['checkbox_avg_3month'].isChecked()
-        meta["套餐成员"] = self.conf['checkbox_additional_num'].isChecked()
-        meta["融合类型"] = self.conf['checkbox_fusion_type'].isChecked()
-        meta["入网时间"] = self.conf['checkbox_access_time'].isChecked()
-        meta["套餐使用查询"] = self.conf['checkbox_usage_minutes'].isChecked()
-        meta["套餐费用明细"] = self.conf['checkbox_usage_flow'].isChecked()
+        for label, cb in self.checkboxes.items():
+            meta[label] = cb.isChecked()
         meta["并发进程数"] = int(self.int_param1_input.text())
         meta["每并发任务间隔时间"] = int(self.int_param2_input.text())
-        meta["主号码销售品信息"] = list(filter(lambda x: x != '', [i.strip() for i in self.param1_input.text().split(",")]))
-        meta["宽带号销售品信息"] = list(filter(lambda x: x != '', [i.strip() for i in self.param2_input.text().split(",")]))
-        meta["主号码销售品信息-排除项"] = list(filter(lambda x: x != '', [i.strip() for i in self.param3_input.text().split(",")]))
-        meta["宽带号销售品信息-排除项"] = list(filter(lambda x: x != '', [i.strip() for i in self.param4_input.text().split(",")]))
+        
+        # 处理主号码销售品信息输入（兼容中英文逗号，并去除前后空格）
+        param1_text = self.param1_input.text().replace("，", ",")
+        meta["主号码销售品信息"] = list(filter(lambda x: x != '', [i.strip() for i in param1_text.split(",")]))
+        
+        param3_text = self.param3_input.text().replace("，", ",")
+        meta["主号码销售品信息-排除项"] = list(filter(lambda x: x != '', [i.strip() for i in param3_text.split(",")]))
+        
         meta["table_name"] = self.table_name
         meta["browser"] = self.get_browser_path()
         meta["phone_list"] = self.conf.get("phone_list") if self.conf.get("phone_list") else self.get_phone_list()
